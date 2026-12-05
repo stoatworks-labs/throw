@@ -138,7 +138,7 @@ surface's exact heights or the harness's tolerances.
   presets listed and recalled exactly (`arena_presets.py check`) and drawn as stills
   (`shots`), never checked moving. On Windows the v0.1.0 build passed the fleet's Arena
   gate in Arena 7.27.1 on software rendering (plugin-bench `arena/expect/throw.json`).
-  v0.1.1 on Windows: WINDOWS_PENDING.
+  v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (1 skipped), though the gate couldn't exercise the controls (nothing loaded into Surface File).
 - No Preset control (the six presets are Arena-only), no OpenFX port.
 - Public at https://github.com/stoatworks-labs/throw, released v0.1.0 (2026-11-02);
   v0.1.1 next (the Arena presets, the alpha fix, the GL state, the log folder).

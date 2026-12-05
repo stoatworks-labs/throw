@@ -6,7 +6,7 @@ The why. `CLAUDE.md` has the commands; `README.md` the claims and the numbers;
 Public at github.com/stoatworks-labs/throw, released at **v0.1.0** on 2026-11-02.
 **v0.1.1** adds Arena-native presets (six, below) and the fixes under "Found for v0.1.1"
 in the traps. On macOS Resolume has only driven it through its REST API (the presets);
-v0.1.1 on Windows: WINDOWS_PENDING.
+v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (1 skipped), though the gate couldn't exercise the controls (nothing loaded into Surface File).
 
 ## The idea
 
@@ -401,7 +401,7 @@ each does is in the README). Ledger keyed `TW01`.
   build passed plugin-bench's Arena gate twice in Arena 7.27.1 on software rendering
   (10 passed: 35 controls as declared, 28 of 29 live against a still, Surface File
   inconclusive as a file control always is there, log clean). v0.1.1 on Windows:
-  WINDOWS_PENDING. Nothing in Resolume on a GPU, and no keyed clip through it in
+  Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (1 skipped), though the gate couldn't exercise the controls (nothing loaded into Surface File). Nothing in Resolume on a GPU, and no keyed clip through it in
   Resolume.
 - No OpenFX port and no Preset control (the six presets are Arena-only; the browser
   demo's menu is the page's own). Registered in

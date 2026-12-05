@@ -13,7 +13,7 @@
 > driven through Arena's REST API: v0.1.1 loads in Arena 7.29, and its six presets are listed,
 > recalled exactly and drawn there as stills on a test picture, never watched moving. v0.1.0's
 > Windows build ran in Resolume Arena on software rendering; v0.1.1 on Windows:
-> WINDOWS_PENDING. The full rundown is under [Status](#status).
+> Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (1 skipped), though the gate couldn't exercise the controls (nothing loaded into Surface File). The full rundown is under [Status](#status).
 
 A projector throwing your clip onto a real surface, as an FFGL effect for
 [Resolume](https://resolume.com) Arena and Avenue: crumpled paper, a brick wall,
@@ -267,7 +267,7 @@ report what they found.
 
 ### In Resolume, on Windows
 
-v0.1.1 on Windows: WINDOWS_PENDING.
+v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (1 skipped), though the gate couldn't exercise the controls (nothing loaded into Surface File).
 
 For v0.1.0, the fleet's Arena gate ran the release workflow's own Windows build in Resolume Arena
 7.27.1 on win-lab (Mesa llvmpipe, software rendering, no GPU), twice, with the same

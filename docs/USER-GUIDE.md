@@ -33,7 +33,7 @@ IntoTheGlow_02, 1.67 s in, on Drapes with everything else at the defaults, at 12
 > picture, never watched moving. The fleet's own test host, `oxbow`, has run it for 120 frames.
 > So on a Mac nobody has watched it in Arena's window or seen what Resolume's own clips at 4K do
 > to the frame rate.
-> On **Windows**, v0.1.1: WINDOWS_PENDING. The fleet's Arena gate ran v0.1.0's own Windows
+> On **Windows**, v0.1.1: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (1 skipped), though the gate couldn't exercise the controls (nothing loaded into Surface File). The fleet's Arena gate ran v0.1.0's own Windows
 > build in Resolume Arena 7.27.1 on software rendering (no GPU), twice: it loads, registers as
 > `TW01`, an effect, and all 35 controls (Arena's Opacity and the plugin's 34) match their names,
 > order, types, ranges and defaults. It renders, 28 of the 29 controls visibly change the picture
@@ -431,7 +431,7 @@ and when a Surface File loads. If you see it, report it with the host and versio
   its six presets are listed, recalled exactly and drawn as stills on a test picture; nobody has
   watched it moving in Arena's window. The v0.1.1 fixes are proven by the harness, not in
   Resolume. On Windows, v0.1.0 had Arena list all 29 controls as declared, but only on software
-  rendering; v0.1.1 on Windows: WINDOWS_PENDING.
+  rendering; v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 8 checks and failed none (1 skipped), though the gate couldn't exercise the controls (nothing loaded into Surface File).
 - **The inspector shows slider positions**, not metres, lumens or lux. This guide gives the ranges,
   and where the defaults sit.
 - **A pinhole projector and a pinhole viewer.** No depth of field: at real distances there's
