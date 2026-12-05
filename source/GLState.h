@@ -21,7 +21,17 @@ namespace throwfx
 */
 struct SavedGLState
 {
+	/// The units this plugin binds: the projection's three, and unit 0 for
+	/// the surface pass and the Surface File's upload.
+	static constexpr int kUnits = 3;
+
 	GLint viewport[ 4 ];
+	GLint program;
+	GLint drawFramebuffer;
+	GLint readFramebuffer;
+	GLint textures[ kUnits ];
+	GLint unpackAlignment;
+	GLint packAlignment;
 	GLboolean blend;
 	GLint blendSrcRGB;
 	GLint blendDstRGB;
@@ -62,6 +72,21 @@ struct SavedGLState
 		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &vertexArray );
 		glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &arrayBuffer );
 		glGetIntegerv( GL_ACTIVE_TEXTURE, &activeTexture );
+		//What the host had bound, not 0: every ffglex Scoped* binding and
+		//unbindTextureUnits() leave 0 behind, the Surface File's upload sets
+		//its own unpack alignment, and a host that keeps a program or a
+		//texture bound across plugin calls would find it gone.
+		glGetIntegerv( GL_CURRENT_PROGRAM, &program );
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer );
+		for( int unit = 0; unit < kUnits; ++unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &textures[ unit ] );
+		}
+		glActiveTexture( static_cast< GLenum >( activeTexture ) );
+		glGetIntegerv( GL_UNPACK_ALIGNMENT, &unpackAlignment );
+		glGetIntegerv( GL_PACK_ALIGNMENT, &packAlignment );
 		//The count pass turns colour writes off; a host that found them off
 		//would draw nothing after us.
 		glGetBooleanv( GL_COLOR_WRITEMASK, colourMask );
@@ -90,12 +115,25 @@ struct SavedGLState
 		//across plugin calls would otherwise find it gone.
 		glBindVertexArray( static_cast< GLuint >( vertexArray ) );
 		glBindBuffer( GL_ARRAY_BUFFER, static_cast< GLuint >( arrayBuffer ) );
+		glUseProgram( static_cast< GLuint >( program ) );
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, static_cast< GLuint >( drawFramebuffer ) );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, static_cast< GLuint >( readFramebuffer ) );
+		for( int unit = 0; unit < kUnits; ++unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glBindTexture( GL_TEXTURE_2D, static_cast< GLuint >( textures[ unit ] ) );
+		}
+		glPixelStorei( GL_UNPACK_ALIGNMENT, unpackAlignment );
+		glPixelStorei( GL_PACK_ALIGNMENT, packAlignment );
 		glActiveTexture( static_cast< GLenum >( activeTexture ) );
 		glColorMask( colourMask[ 0 ], colourMask[ 1 ], colourMask[ 2 ], colourMask[ 3 ] );
 	}
 };
 
 /// Capture on the way in, restore on the way out, whichever way out it is.
+/// Around InitGL and DeInitGL as well as ProcessOpenGL: compiling the shaders
+/// and building the quad through ffglex leave the host's program, vertex
+/// array and array buffer at 0.
 struct ScopedGLState
 {
 	SavedGLState saved;

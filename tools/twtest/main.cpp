@@ -49,6 +49,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <functional>
 #include <map>
@@ -2577,13 +2578,171 @@ int runResize( const Perturb& perturb )
 //===========================================================================
 // --state: the GL state the host hands over is the state it gets back.
 //===========================================================================
+/// A host's own GL state, made deliberately unlike the defaults: its own
+/// vertex array, array buffer, linked program, textures on the units the
+/// plugin uses, an active unit that is not 0, framebuffers, blend, scissor,
+/// clear colour and pixel alignments. ffglex's Scoped* bindings reset to 0 on
+/// exit, so a plugin that leans on them passes a host that binds nothing and
+/// fails this one.
+struct HostGL
+{
+	static constexpr int kUnits = 4;
+	GLuint array = 0, buffer = 0, program = 0, fbo = 0, fboTexture = 0;
+	GLuint textures[ kUnits ] = {};
+
+	bool Make()
+	{
+		glGenVertexArrays( 1, &array );
+		glGenBuffers( 1, &buffer );
+		const char* vs = "#version 410 core\nvoid main() { gl_Position = vec4( 0.0 ); }\n";
+		const char* fs = "#version 410 core\nout vec4 c;\nvoid main() { c = vec4( 1.0 ); }\n";
+		GLuint v = glCreateShader( GL_VERTEX_SHADER ), f = glCreateShader( GL_FRAGMENT_SHADER );
+		glShaderSource( v, 1, &vs, nullptr );
+		glShaderSource( f, 1, &fs, nullptr );
+		glCompileShader( v );
+		glCompileShader( f );
+		program = glCreateProgram();
+		glAttachShader( program, v );
+		glAttachShader( program, f );
+		glLinkProgram( program );
+		glDeleteShader( v );
+		glDeleteShader( f );
+		GLint linked = 0;
+		glGetProgramiv( program, GL_LINK_STATUS, &linked );
+		const float texel[ 4 ] = { 0.25f, 0.5f, 0.75f, 1.0f };
+		for( GLuint& t : textures )
+			t = makeTexture( 1, 1, texel );
+		fboTexture = makeTexture( 64, 64, nullptr );
+		glGenFramebuffers( 1, &fbo );
+		glBindFramebuffer( GL_FRAMEBUFFER, fbo );
+		glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fboTexture, 0 );
+		const bool complete = glCheckFramebufferStatus( GL_FRAMEBUFFER ) == GL_FRAMEBUFFER_COMPLETE;
+		glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		return linked == GL_TRUE && complete;
+	}
+
+	~HostGL()
+	{
+		Reset();
+		glDeleteVertexArrays( 1, &array );
+		glDeleteBuffers( 1, &buffer );
+		glDeleteProgram( program );
+		glDeleteTextures( kUnits, textures );
+		glDeleteFramebuffers( 1, &fbo );
+		glDeleteTextures( 1, &fboTexture );
+	}
+
+	/// Back to the harness's own defaults, which every other check assumes.
+	void Reset()
+	{
+		glDisable( GL_SCISSOR_TEST );
+		glDisable( GL_BLEND );
+		glBindVertexArray( 0 );
+		glBindBuffer( GL_ARRAY_BUFFER, 0 );
+		glUseProgram( 0 );
+		for( int u = kUnits - 1; u >= 0; --u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glBindTexture( GL_TEXTURE_2D, 0 );
+		}
+		glPixelStorei( GL_UNPACK_ALIGNMENT, 4 );
+		glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+	}
+
+	void Dirty( GLuint framebuffer, int w, int h )
+	{
+		glBindFramebuffer( GL_FRAMEBUFFER, framebuffer );
+		glViewport( 0, 0, w, h );
+		glBindVertexArray( array );
+		glBindBuffer( GL_ARRAY_BUFFER, buffer );
+		glUseProgram( program );
+		glEnable( GL_BLEND );
+		glBlendFuncSeparate( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO );
+		glClearColor( 0.2f, 0.3f, 0.4f, 0.5f );
+		glEnable( GL_SCISSOR_TEST );
+		glScissor( 0, 0, w, h );
+		for( int u = 0; u < kUnits; ++u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glBindTexture( GL_TEXTURE_2D, textures[ u ] );
+		}
+		glActiveTexture( GL_TEXTURE1 );
+		glPixelStorei( GL_UNPACK_ALIGNMENT, 1 );
+		glPixelStorei( GL_PACK_ALIGNMENT, 2 );
+	}
+
+	/// What came back different, by name; empty when nothing did.
+	std::string Wrong( GLuint framebuffer, int w, int h )
+	{
+		GLint viewport[ 4 ] = {}, vao = 0, vbo = 0, prog = 0, unit = 0, draw = 0, read = 0, src = 0, dst = 0, unpack = 0, pack = 0;
+		GLfloat clear[ 4 ]  = {};
+		GLboolean mask[ 4 ] = {};
+		glGetIntegerv( GL_VIEWPORT, viewport );
+		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &vao );
+		glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &vbo );
+		glGetIntegerv( GL_CURRENT_PROGRAM, &prog );
+		glGetIntegerv( GL_ACTIVE_TEXTURE, &unit );
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &draw );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &read );
+		glGetIntegerv( GL_BLEND_SRC_RGB, &src );
+		glGetIntegerv( GL_BLEND_DST_RGB, &dst );
+		glGetIntegerv( GL_UNPACK_ALIGNMENT, &unpack );
+		glGetIntegerv( GL_PACK_ALIGNMENT, &pack );
+		glGetFloatv( GL_COLOR_CLEAR_VALUE, clear );
+		glGetBooleanv( GL_COLOR_WRITEMASK, mask );
+		std::string what;
+		auto expect = [ & ]( bool ok, const char* name ) {
+			if( !ok )
+				what += std::string( " " ) + name;
+		};
+		expect( viewport[ 0 ] == 0 && viewport[ 1 ] == 0 && viewport[ 2 ] == w && viewport[ 3 ] == h, "viewport" );
+		expect( vao == static_cast< GLint >( array ), "vertex-array" );
+		expect( vbo == static_cast< GLint >( buffer ), "array-buffer" );
+		expect( prog == static_cast< GLint >( program ), "program" );
+		expect( unit == GL_TEXTURE1, "active-unit" );
+		expect( draw == static_cast< GLint >( framebuffer ) && read == static_cast< GLint >( framebuffer ), "framebuffer" );
+		expect( glIsEnabled( GL_BLEND ) && src == GL_SRC_ALPHA && dst == GL_ONE_MINUS_SRC_ALPHA, "blend" );
+		expect( glIsEnabled( GL_SCISSOR_TEST ), "scissor" );
+		expect( clear[ 0 ] == 0.2f && clear[ 1 ] == 0.3f && clear[ 2 ] == 0.4f && clear[ 3 ] == 0.5f, "clear-colour" );
+		expect( mask[ 0 ] && mask[ 1 ] && mask[ 2 ] && mask[ 3 ], "colour-mask" );
+		expect( unpack == 1 && pack == 2, "pixel-alignment" );
+		for( int u = 0; u < kUnits; ++u )
+		{
+			GLint bound = 0;
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &bound );
+			if( bound != static_cast< GLint >( textures[ u ] ) )
+				what += fmt( " texture-unit-%d", u );
+		}
+		glActiveTexture( static_cast< GLenum >( unit ) );
+		return what;
+	}
+};
+
 int runState( const Perturb& )
 {
-	std::printf( "\n=== state: the GL state the host hands over is the state it gets back, on every surface\n" );
+	std::printf( "\n=== state: the GL state the host hands over is the state it gets back, through InitGL, every surface's frames and DeInitGL\n" );
+	const char* names[] = { "Flat", "Paper", "Brick", "Corrugated", "Plate", "Drapes", "Weatherboard", "Tiles", "File" };
 	for( int kind = 0; kind < static_cast< int >( Surface::Count ); ++kind )
 	{
+		HostGL host;
+		if( !host.Make() )
+		{
+			Check( false, "the host's own program and framebuffer could not be made" );
+			return Verdict();
+		}
 		Rig rig;
-		if( !rig.Init( 320, 180 ) )
+		//InitGL with the host's state bound: compiling and the quad go
+		//through ffglex.
+		FFGLViewportStruct viewport = {};
+		viewport.width = 320;
+		viewport.height = 180;
+		host.Dirty( host.fbo, 64, 64 );
+		if( rig.plugin.InitGL( &viewport ) != FF_SUCCESS )
+			return 1;
+		const std::string initWrong = host.Wrong( host.fbo, 64, 64 );
+		host.Reset();
+		if( !rig.attach( 320, 180, nullptr ) )
 			return 1;
 		rig.Set( PT_SURFACE, kind );
 		if( kind == static_cast< int >( Surface::File ) )
@@ -2594,9 +2753,6 @@ int runState( const Perturb& )
 			if( !useMap( rig, "state", grey ) )
 				return 1;
 		}
-		GLuint hostArray = 0, hostBuffer = 0;
-		glGenVertexArrays( 1, &hostArray );
-		glGenBuffers( 1, &hostBuffer );
 		int problems = 0;
 		std::string what;
 		for( int frame = 0; frame < 6; ++frame )
@@ -2605,69 +2761,133 @@ int runState( const Perturb& )
 				return 1;
 			if( frame == 4 )
 				rig.Set( PT_SEED, 5.0 );
-			glBindFramebuffer( GL_FRAMEBUFFER, rig.outputFBO );
-			glViewport( 0, 0, rig.width, rig.height );
-			glBindVertexArray( hostArray );
-			glBindBuffer( GL_ARRAY_BUFFER, hostBuffer );
-			glEnable( GL_BLEND );
-			glBlendFuncSeparate( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ZERO );
-			glClearColor( 0.2f, 0.3f, 0.4f, 0.5f );
-			glEnable( GL_SCISSOR_TEST );
-			glScissor( 0, 0, rig.width, rig.height );
-			glActiveTexture( GL_TEXTURE0 );
-			glUseProgram( 0 );
+			if( frame == 5 && kind == static_cast< int >( Surface::File ) )
+				rig.Option( PT_FILE_HOLDS, FileHolds::Photo );//the upload again
+			host.Dirty( rig.outputFBO, rig.width, rig.height );
 			if( rig.plugin.ProcessOpenGL( &rig.process ) != FF_SUCCESS )
 				return 1;
-			GLint viewport[ 4 ] = {}, array = 0, buffer = 0, program = 0, unit = 0, fbo = 0, src = 0, dst = 0;
-			GLfloat clear[ 4 ]   = {};
-			GLboolean mask[ 4 ]  = {};
-			glGetIntegerv( GL_VIEWPORT, viewport );
-			glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &array );
-			glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &buffer );
-			glGetIntegerv( GL_CURRENT_PROGRAM, &program );
-			glGetIntegerv( GL_ACTIVE_TEXTURE, &unit );
-			glGetIntegerv( GL_FRAMEBUFFER_BINDING, &fbo );
-			glGetIntegerv( GL_BLEND_SRC_RGB, &src );
-			glGetIntegerv( GL_BLEND_DST_RGB, &dst );
-			glGetFloatv( GL_COLOR_CLEAR_VALUE, clear );
-			glGetBooleanv( GL_COLOR_WRITEMASK, mask );
-			auto expect = [ & ]( bool ok, const char* name ) {
-				if( !ok )
-				{
-					++problems;
-					what += std::string( " " ) + name;
-				}
-			};
-			expect( viewport[ 0 ] == 0 && viewport[ 1 ] == 0 && viewport[ 2 ] == rig.width && viewport[ 3 ] == rig.height, "viewport" );
-			expect( array == static_cast< GLint >( hostArray ), "vertex-array" );
-			expect( buffer == static_cast< GLint >( hostBuffer ), "array-buffer" );
-			expect( program == 0, "program" );
-			expect( unit == GL_TEXTURE0, "active-unit" );
-			expect( fbo == static_cast< GLint >( rig.outputFBO ), "framebuffer" );
-			expect( glIsEnabled( GL_BLEND ) && src == GL_SRC_ALPHA && dst == GL_ONE_MINUS_SRC_ALPHA, "blend" );
-			expect( glIsEnabled( GL_SCISSOR_TEST ), "scissor" );
-			expect( clear[ 0 ] == 0.2f && clear[ 1 ] == 0.3f && clear[ 2 ] == 0.4f && clear[ 3 ] == 0.5f, "clear-colour" );
-			expect( mask[ 0 ] && mask[ 1 ] && mask[ 2 ] && mask[ 3 ], "colour-mask" );
-			for( int u = 0; u < 8; ++u )
+			const std::string wrong = host.Wrong( rig.outputFBO, rig.width, rig.height );
+			if( !wrong.empty() )
 			{
-				GLint bound = 0;
-				glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
-				glGetIntegerv( GL_TEXTURE_BINDING_2D, &bound );
-				expect( bound == 0, "texture-unit" );
+				++problems;
+				if( what.find( wrong ) == std::string::npos )
+					what += wrong;
 			}
-			glActiveTexture( GL_TEXTURE0 );
+			host.Reset();
 		}
-		glDisable( GL_SCISSOR_TEST );
-		glDisable( GL_BLEND );
-		glBindVertexArray( 0 );
-		glBindBuffer( GL_ARRAY_BUFFER, 0 );
-		glDeleteVertexArrays( 1, &hostArray );
-		glDeleteBuffers( 1, &hostBuffer );
-		const char* names[] = { "Flat", "Paper", "Brick", "Corrugated", "Plate", "Drapes", "Weatherboard", "Tiles", "File" };
-		Check( problems == 0, fmt( "%-12s six frames, a resize and a rebuild: viewport, vertex array, array buffer, program, active unit, framebuffer,"
-		                           " blend, scissor, clear colour, colour mask, eight texture units (%d wrong:%s)",
-		                           names[ kind ], problems, what.empty() ? " none" : what.c_str() ) );
+		host.Dirty( host.fbo, 64, 64 );
+		rig.plugin.DeInitGL();
+		const std::string deinitWrong = host.Wrong( host.fbo, 64, 64 );
+		host.Reset();
+		Check( initWrong.empty() && problems == 0 && deinitWrong.empty(),
+		       fmt( "%-12s InitGL, six frames (a resize, a rebuild%s) and DeInitGL under a host's own state: viewport, vertex array, array buffer,"
+		            " program, active unit, framebuffers, blend, scissor, clear colour, colour mask, pixel alignment, four bound texture units"
+		            " -- InitGL wrong:%s; %d frames wrong:%s; DeInitGL wrong:%s",
+		            names[ kind ], kind == static_cast< int >( Surface::File ) ? ", a re-upload" : "", initWrong.empty() ? " none" : initWrong.c_str(),
+		            problems, what.empty() ? " none" : what.c_str(), deinitWrong.empty() ? " none" : deinitWrong.c_str() ) );
 	}
+	return Verdict();
+}
+
+//===========================================================================
+// --alpha: a premultiplied clip sends its coverage's share of its light.
+//===========================================================================
+int runAlpha( const Perturb& perturb )
+{
+	std::printf( "\n=== alpha: an effect's input is premultiplied; a pixel of colour C at coverage a sends a times C's light, a transparent one"
+	             " sends none, and the wall stays opaque\n" );
+	const double colour[ 3 ] = { 1.0, 0.6, 0.2 };
+	const double coverages[] = { 0.0, 0.25, 0.5, 0.75, 1.0 };
+	for( const Raster& raster : kRasters )
+	{
+		Rig rig;
+		if( !rig.Init( raster.w, raster.h ) )
+			return 1;
+		rig.plugin.SetHooksForTest( perturb.hooks );
+		quietRoom( rig );
+		rig.Option( PT_SURFACE, Surface::Flat );
+		double worst = 0.0, worstAlpha = 0.0;
+		std::string at;
+		for( double a : coverages )
+		{
+			//Premultiplied, as Resolume hands an effect its input.
+			rig.Upload( flatCard( raster.w, raster.h, colour[ 0 ] * a, colour[ 1 ] * a, colour[ 2 ] * a ) );
+			Floats card = rig.card;
+			for( size_t i = 3; i < card.size(); i += 4 )
+				card[ i ] = static_cast< float >( a );
+			rig.Upload( card );
+			const Floats out = rig.Frame();
+			for( size_t i = 0; i < out.size(); i += 4 )
+			{
+				for( int c = 0; c < 3; ++c )
+				{
+					const double want = codeOf( a * linearOf( colour[ c ] ) );
+					const double gap  = std::fabs( out[ i + c ] - want );
+					if( gap > worst )
+					{
+						worst = gap;
+						at    = fmt( "coverage %.2f channel %d: %.4f, want %.4f", a, c, out[ i + c ], want );
+					}
+				}
+				worstAlpha = std::max( worstAlpha, std::fabs( out[ i + 3 ] - 1.0 ) );
+			}
+		}
+		Check( worst <= 2.0 * kCodeRound && worstAlpha == 0.0,
+		       fmt( "%4dx%-4d Flat, colour (1, 0.6, 0.2) at coverage 0, 1/4, 1/2, 3/4, 1: each is coverage times the colour's light within %.1e"
+		            " (bound %.0e%s%s); the wall's alpha is 1 within %g",
+		            raster.w, raster.h, worst, 2.0 * kCodeRound, at.empty() ? "" : "; worst at ", at.c_str(), worstAlpha ) );
+	}
+	return Verdict();
+}
+
+//===========================================================================
+// --diag: the constructor touches no disk; InitGL makes the log folder.
+//===========================================================================
+int runDiag( const Perturb& )
+{
+	std::printf( "\n=== diag: constructing an instance touches no disk and takes microseconds; InitGL makes the log folder, by mkdir(2),"
+	             " even under a path with a quote and a space in it\n" );
+	//The log is opened once per process: this must be the process's first
+	//InitGL, which it is when run as `twtest --diag`.
+	const std::string dir = scratchPath( "diag it's here" ) + "/logs/throw";
+	setenv( "THROW_LOG_DIR", dir.c_str(), 1 );
+	auto exists = []( const std::string& path ) { return access( path.c_str(), F_OK ) == 0; };
+	const std::string top = scratchPath( "diag it's here" );
+
+	const auto t0 = std::chrono::steady_clock::now();
+	auto* plugin  = new ThrowPlugin();
+	const auto t1 = std::chrono::steady_clock::now();
+	const double us = std::chrono::duration< double, std::micro >( t1 - t0 ).count();
+	const bool untouched = !exists( top );
+
+	FFGLViewportStruct viewport = {};
+	viewport.width = 64;
+	viewport.height = 36;
+	const bool initialised = plugin->InitGL( &viewport ) == FF_SUCCESS;
+	plugin->DeInitGL();
+	delete plugin;
+
+	//The day's file, named as Diag.cpp names it.
+	char stamp[ 32 ]      = {};
+	const std::time_t now = std::time( nullptr );
+	std::tm local {};
+	localtime_r( &now, &local );
+	std::strftime( stamp, sizeof( stamp ), "%Y-%m-%d", &local );
+	std::ifstream in( dir + "/throw." + stamp + ".log" );
+	std::stringstream text;
+	text << in.rdbuf();
+	const bool logged = text.str().find( "initialised" ) != std::string::npos;
+	Check( untouched && us < 2000.0,
+	       fmt( "the first constructor took %.0f us (bound 2000) and %s", us,
+	            untouched ? "made nothing on disk" : "made the log folder: it must wait for InitGL" ) );
+	Check( initialised && exists( dir ) && logged,
+	       fmt( "InitGL %s; the log folder under a quote and a space %s; the log %s", initialised ? "succeeded" : "FAILED",
+	            exists( dir ) ? "was made" : "was NOT made", logged ? "says 'initialised'" : "is missing or empty" ) );
+	std::string remove = "rm -rf '";
+	for( char c : top )
+		remove += c == '\'' ? std::string( "'\\''" ) : std::string( 1, c );
+	remove += "'";
+	(void)std::system( remove.c_str() );
 	return Verdict();
 }
 
@@ -2947,7 +3167,7 @@ const std::vector< CheckEntry >& checks()
 		{ "away", runAway, false },        { "shadow", runShadow, false },   { "atlens", runAtLens, false },     { "hotspot", runHotspot, false },
 		{ "ambient", runAmbient, false },  { "keystone", runKeystone, false }, { "surfaces", runSurfaces, false }, { "file", runFile, false },
 		{ "dirty", runDirty, false },      { "resize", runResize, false },   { "state", runState, false },       { "cues", runCues, true },
-		{ "names", runNames, true },
+		{ "names", runNames, true },       { "alpha", runAlpha, false },     { "diag", runDiag, false },
 	};
 	return list;
 }

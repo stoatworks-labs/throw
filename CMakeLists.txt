@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 
 project(Throw
-    VERSION 0.1.0
+    VERSION 0.1.1
     LANGUAGES CXX
 )
 
@@ -83,6 +83,8 @@ add_library(throw_core OBJECT
     source/Shaders.cpp
     source/Throw.h
     source/Throw.cpp
+    source/ArenaPresets.h
+    source/ArenaPresets.cpp
 )
 
 target_include_directories(throw_core PUBLIC source)
@@ -91,6 +93,13 @@ target_include_directories(throw_core SYSTEM PRIVATE external/stb)
 target_link_libraries(throw_core PUBLIC ffgl::sdk)
 target_compile_definitions(throw_core PUBLIC THROW_VERSION="${PROJECT_VERSION}")
 set_target_properties(throw_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Arena-native presets (presets/arena/**.xml, built by arena_presets.py),
+# written into Resolume's preset folder on first load under a ledger keyed by
+# TW01. See source/ArenaPresets.h.
+# Anywhere but Resolume it writes nothing.
+include(cmake/ArenaPresets.cmake)
+arena_presets_embed(throw_core "${CMAKE_CURRENT_SOURCE_DIR}/presets/arena" TW01)
 
 find_package(Threads REQUIRED)
 target_link_libraries(throw_core PUBLIC Threads::Threads)

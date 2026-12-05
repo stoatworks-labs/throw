@@ -1,5 +1,7 @@
 #include "Throw.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 #include "Shaders.h"
@@ -61,6 +63,18 @@ constexpr GLint kOcclusionFormat = GL_R16F;
 } // namespace
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	throwfx::diag::init();
+	throwfx::diag::info( message );
+}
+} // namespace
+
 ThrowPlugin::ThrowPlugin()
 {
 	SetMinInputs( 1 );
@@ -107,11 +121,21 @@ ThrowPlugin::ThrowPlugin()
 		SetParamGroup( i, "About" );
 
 	FFGLLog::LogToHost( "Created Throw effect" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------
 FFResult ThrowPlugin::InitGL( const FFGLViewportStruct* vp )
 {
+	//Compiling and building the quad through ffglex leave the host's
+	//program, vertex array and array buffer at 0; the guard puts them back.
+	ScopedGLState state;
+	//The log folder is made here, never in the constructor: Arena builds an
+	//instance while it tears another down, and a constructor must touch no
+	//disk.
 	diag::init();
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
@@ -354,6 +378,7 @@ FFResult ThrowPlugin::ProcessOpenGL( ProcessOpenGLStruct* pGL )
 //---------------------------------------------------------------------------
 FFResult ThrowPlugin::DeInitGL()
 {
+	ScopedGLState state;
 	surfaceShader.FreeGLResources();
 	occlusionShader.FreeGLResources();
 	projectShader.FreeGLResources();

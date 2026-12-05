@@ -533,12 +533,16 @@ float heightAt( vec2 at )
 	return texture( Surface, at ).a;
 }
 
-//The clip as light: linear, and premultiplied, so a transparent pixel sends
-//nothing.
+//The clip as light: linear, and weighted by its coverage, so a transparent
+//pixel sends nothing and the wall there is lit by the room alone. An effect's
+//input arrives PREMULTIPLIED, so the colour is divided out before it is
+//decoded and the coverage put back after: decoding the premultiplied code and
+//then multiplying by alpha again dimmed a half-transparent edge to a fifth of
+//its light. An opaque pixel divides by exactly 1.
 vec3 clipLight( vec2 at )
 {
 	vec4 c = texture( InputTexture, at * MaxUV );
-	return toLinear( c.rgb ) * c.a;
+	return c.a > 0.0 ? toLinear( c.rgb / c.a ) * c.a : vec3( 0.0 );
 }
 
 //The surface's own bilinear, in float. A GPU's filter weights are 8-bit: a

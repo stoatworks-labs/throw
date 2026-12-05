@@ -1,0 +1,127 @@
+{
+  "SW Throw": {
+    "kind": "effect",
+    "uid": "TW01",
+    "keep": [
+      "Surface File",
+      "File Holds",
+      "View",
+      "Mix",
+      "Wall Height",
+      "Viewer X",
+      "Viewer Y",
+      "Viewer Distance",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Raking Brick",
+        "params": {
+          "Black Level": 0.1581,
+          "Aim": "Lens Shift",
+          "Scale": 0.5,
+          "Exposure": 0.5,
+          "Surface": "Brick",
+          "Bond": "English",
+          "Mortar": 0.7591,
+          "Depth": 0.866,
+          "Projector X": 0.2261,
+          "Projector Y": 0.6581,
+          "Throw": 0.2808,
+          "Lumens": 0.6505,
+          "Ambient": 0.0707
+        }
+      },
+      {
+        "name": "Tin Shed",
+        "params": {
+          "Black Level": 0.1581,
+          "Aim": "Lens Shift",
+          "Scale": 0.5,
+          "Exposure": 0.5,
+          "Surface": "Corrugated",
+          "Profile": "Sine",
+          "Pitch": 0.4474,
+          "Depth": 0.7071,
+          "Roughness": 0.3962,
+          "Projector X": 0.5,
+          "Projector Y": 0.6581,
+          "Throw": 0.458,
+          "Lumens": 0.801,
+          "Ambient": 0.1414
+        }
+      },
+      {
+        "name": "Theatre Drapes",
+        "params": {
+          "Black Level": 0.1581,
+          "Aim": "Lens Shift",
+          "Scale": 0.5,
+          "Exposure": 0.5,
+          "Surface": "Drapes",
+          "Pleats": 24.0,
+          "Sag": 0.6,
+          "Depth": 0.6124,
+          "Projector X": 0.5,
+          "Projector Y": 0.7236,
+          "Throw": 0.5316,
+          "Lumens": 0.6505,
+          "Ambient": 0.0447
+        }
+      },
+      {
+        "name": "Crumpled Note",
+        "params": {
+          "Black Level": 0.1581,
+          "Aim": "Lens Shift",
+          "Scale": 0.5,
+          "Exposure": 0.5,
+          "Surface": "Paper",
+          "Crumple": 0.9,
+          "Seed": 1.0,
+          "Depth": 0.7071,
+          "Projector X": 0.5,
+          "Projector Y": 0.6581,
+          "Throw": 0.458,
+          "Lumens": 0.6505,
+          "Ambient": 0.1414
+        }
+      },
+      {
+        "name": "Tread Plate Hotspot",
+        "params": {
+          "Black Level": 0.1581,
+          "Aim": "Lens Shift",
+          "Scale": 0.5,
+          "Exposure": 0.375,
+          "Surface": "Plate",
+          "Pattern": "Five-Bar",
+          "Depth": 0.7071,
+          "Roughness": 0.3962,
+          "Projector X": 0.5,
+          "Projector Y": 0.5,
+          "Throw": 0.2808,
+          "Lumens": 0.801,
+          "Ambient": 0.0707
+        }
+      },
+      {
+        "name": "Bright Room Tiles",
+        "params": {
+          "Black Level": 0.5,
+          "Aim": "Lens Shift",
+          "Scale": 0.5,
+          "Exposure": 0.5,
+          "Surface": "Tiles",
+          "Depth": 0.5,
+          "Roughness": 0.3962,
+          "Projector X": 0.5,
+          "Projector Y": 0.6581,
+          "Throw": 0.458,
+          "Lumens": 0.801,
+          "Ambient": 0.3162
+        }
+      }
+    ]
+  }
+}

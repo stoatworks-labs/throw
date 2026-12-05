@@ -186,9 +186,11 @@ fi
 step "Checks (this Mac's GPU, 1280x720 and 320x180)"
 #---------------------------------------------------------------------------
 # Every claim the README makes, in the order the README makes them. units,
-# cues and names need no GL context and run once.
-CHECKS="flat parallax lambert away shadow atlens hotspot ambient keystone surfaces file dirty resize state"
-for check in $CHECKS units cues names; do
+# cues and names need no GL context and run once; diag (the constructor
+# touches no disk, InitGL makes the log folder) must be its process's first
+# InitGL and runs once.
+CHECKS="flat parallax lambert away shadow atlens hotspot ambient keystone surfaces file dirty resize state alpha"
+for check in $CHECKS units cues names diag; do
 	if out=$( "$TWTEST" --$check 2>&1 ); then
 		printf '   ok   twtest --%s: %s checks\n' "$check" "$( printf '%s\n' "$out" | grep -c '^  ok' )"
 	else
@@ -286,6 +288,22 @@ step "Dead controls"
 #---------------------------------------------------------------------------
 # The only thing that catches a uniform whose name does not match the C++.
 python3 tools/sweep.py --build "$BUILD" || fail "a dead control"
+
+#---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+#---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	printf '   ok   presets/arena/**.xml agrees with presets/arena.json\n'
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
 
 #---------------------------------------------------------------------------
 step "Cost"

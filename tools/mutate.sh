@@ -45,6 +45,7 @@ MUTANTS=(
 	"source/Room.h|kSineDepthPerPitch = 18.0 / 76.0;|kSineDepthPerPitch = 18.0 / 66.0;|--surfaces|C++: 3-inch corrugated 15% too deep, 7 -> 6"
 	"source/Controls.cpp|kStopsMost * ( 2.0 * clamp01( value ) - 1.0 )|kStopsMost * ( 2.0 * clamp01( value ) - 2.0 )|--units|C++: Exposure's middle four stops down, 1 -> 2"
 	"source/Throw.cpp|f( room.eye.x ), f( room.eye.y )|f( room.eye.x ), f( room.eye.x )|--parallax|C++: the viewer's height handed over as its offset, y -> x"
+	"source/Shaders.cpp|toLinear( c.rgb / c.a ) * c.a|toLinear( c.rgb * c.a ) * c.a|--alpha|GLSL: the premultiplied clip decoded with its coverage applied twice, / -> *"
 	"source/Throw.cpp|f( room.f0[ 0 ] ), f( room.f0[ 1 ] )|f( room.f0[ 0 ] ), f( room.f0[ 0 ] )|--hotspot|C++: green's reflectance handed over as red's, 1 -> 0"
 )
 

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Tin Shed" uniqueId="TW01" className="SW Throw">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Throw" type="DryWetEffect" uniqueTypeId="TW01" uniqueId="2049625623432" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Throw" type="FFGLEffect" uniqueTypeId="TW01" uniqueId="6352220679561" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamChoice name="Surface" T="FLOAT" default="2" value="3" storeChoices="0"/>
+        <ParamRange name="Scale" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Depth" T="DOUBLE" default="0.5" value="0.7071">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Seed" T="DOUBLE" default="1" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Crumple" T="DOUBLE" default="0.699999988079071" value="0.699999988079071">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Bond" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Mortar" T="DOUBLE" default="0.3181818127632141" value="0.3181818127632141">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Profile" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Pitch" T="DOUBLE" default="0.4474443793296814" value="0.4474">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Pattern" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Pleats" T="DOUBLE" default="16" value="16">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sag" T="DOUBLE" default="0.30000001192092896" value="0.30000001192092896">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Roughness" T="DOUBLE" default="0.4000000059604645" value="0.3962">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Projector X" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Projector Y" T="DOUBLE" default="0.6581138968467712" value="0.6581">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Throw" T="DOUBLE" default="0.45801353454589844" value="0.458">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Aim" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Lumens" T="DOUBLE" default="0.6505150198936462" value="0.801">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Black Level" T="DOUBLE" default="0.15811388194561005" value="0.1581">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Ambient" T="DOUBLE" default="0.1414213627576828" value="0.1414">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Exposure" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="TW01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>

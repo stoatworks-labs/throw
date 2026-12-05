@@ -1,0 +1,247 @@
+{
+  "SW Throw": {
+    "uid": "TW01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Surface",
+        "type": "choice",
+        "options": [
+          "Flat",
+          "Paper",
+          "Brick",
+          "Corrugated",
+          "Plate",
+          "Drapes",
+          "Weatherboard",
+          "Tiles",
+          "File"
+        ],
+        "default": "Brick",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0
+        ],
+        "default_value": 2.0
+      },
+      {
+        "name": "Wall Height",
+        "type": "kept"
+      },
+      {
+        "name": "Scale",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Depth",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Seed",
+        "type": "range",
+        "min": 0.0,
+        "max": 99.0,
+        "default": 1.0
+      },
+      {
+        "name": "Crumple",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.699999988079071
+      },
+      {
+        "name": "Bond",
+        "type": "choice",
+        "options": [
+          "Stretcher",
+          "English",
+          "Flemish",
+          "Stack"
+        ],
+        "default": "Stretcher",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Mortar",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3181818127632141
+      },
+      {
+        "name": "Profile",
+        "type": "choice",
+        "options": [
+          "Sine",
+          "Box"
+        ],
+        "default": "Sine",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Pitch",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4474443793296814
+      },
+      {
+        "name": "Pattern",
+        "type": "choice",
+        "options": [
+          "Diamond",
+          "Five-Bar",
+          "Crosshatch"
+        ],
+        "default": "Diamond",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Pleats",
+        "type": "range",
+        "min": 2.0,
+        "max": 60.0,
+        "default": 16.0
+      },
+      {
+        "name": "Sag",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "Roughness",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4000000059604645
+      },
+      {
+        "name": "Surface File",
+        "type": "kept"
+      },
+      {
+        "name": "File Holds",
+        "type": "kept"
+      },
+      {
+        "name": "Projector X",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Projector Y",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6581138968467712
+      },
+      {
+        "name": "Throw",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.45801353454589844
+      },
+      {
+        "name": "Aim",
+        "type": "choice",
+        "options": [
+          "Lens Shift",
+          "Pointed"
+        ],
+        "default": "Lens Shift",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Lumens",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6505150198936462
+      },
+      {
+        "name": "Black Level",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.15811388194561005
+      },
+      {
+        "name": "Ambient",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.1414213627576828
+      },
+      {
+        "name": "Exposure",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Viewer X",
+        "type": "kept"
+      },
+      {
+        "name": "Viewer Y",
+        "type": "kept"
+      },
+      {
+        "name": "Viewer Distance",
+        "type": "kept"
+      },
+      {
+        "name": "View",
+        "type": "kept"
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      }
+    ]
+  }
+}
