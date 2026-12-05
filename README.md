@@ -9,9 +9,11 @@
 > 0.47 of its bound); a recess shows the picture where the parallax formula puts it,
 > to 0.0007 px; a step's shadow is the closed-form length to within a pixel; the
 > lens's highlight on zinc sits at the mirror point. 18 negative controls and
-> 23 one-character mutants prove the checks can fail. Its Windows build has run in Resolume
-> Arena on software rendering; it has **never been loaded into Resolume on macOS**. The full
-> rundown is under [Status](#status).
+> 24 one-character mutants prove the checks can fail. In Resolume on macOS it's only been
+> driven through Arena's REST API: v0.1.1 loads in Arena 7.29, and its six presets are listed,
+> recalled exactly and drawn there as stills on a test picture, never watched moving. v0.1.0's
+> Windows build ran in Resolume Arena on software rendering; v0.1.1 on Windows:
+> WINDOWS_PENDING. The full rundown is under [Status](#status).
 
 A projector throwing your clip onto a real surface, as an FFGL effect for
 [Resolume](https://resolume.com) Arena and Avenue: crumpled paper, a brick wall,
@@ -160,11 +162,64 @@ Depth of field isn't modelled, because at real distances there's nothing to mode
 40 mm lens focused at 6 m blurs a 150 mm drape fold by about 1 mm, under half a pixel of a
 2.5 m wall at 1080p.
 
+A keyed or soft-edged clip lights the wall by its coverage: a half-transparent edge sends
+half its light, and where the clip is fully transparent it sends none, so the wall shows
+there lit by the room alone. The output itself is always opaque (alpha 1): it's a wall.
+
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu (the dropdown at the top of the effect's panel) has
+six presets for SW Throw. Throw has no Preset control of its own, so all six are Arena-only.
+Lumens and Ambient are given in lumens and lux:
+
+- **Raking Brick**: English bond brick with wide 20 mm joints at three times their real
+  depth, and the projector 3 m left of centre, a metre up and only 3 m from the wall, so its
+  light rakes across the joints. 10 000 lm in a 5 lux room.
+- **Tin Shed**: 3-inch sine corrugated sheet at twice its depth, the projector where the
+  defaults put it (a metre up, 6 m back), 20 000 lm, 20 lux.
+- **Theatre Drapes**: 24 pleats, Sag 0.6, one and a half times their depth, the projector
+  2 m above centre and 8 m back, 10 000 lm in a 2 lux house.
+- **Crumpled Note**: paper at Crumple 0.9 and twice its depth, Seed 1, the default
+  projector at 10 000 lm, 20 lux.
+- **Tread Plate Hotspot**: Five-Bar tread plate at twice its depth, the projector square on
+  to the frame's centre and 3 m from it, 20 000 lm, 5 lux, Exposure a stop down. The lens's
+  highlight sits on the plate and moves with the viewer.
+- **Bright Room Tiles**: glazed tiles at their real depth, 20 000 lm in a 100 lux room, and
+  a 200:1 projector black (Black Level 0.5%): the room washes into the picture.
+
+Each sets every control except the ones below, so a preset never carries over a setting
+from the last one. `presets/arena.json` has the exact names and values; the
+[user guide](docs/USER-GUIDE.md) says what each control does.
+
+There's nothing to install: the first time Arena or Avenue loads Throw, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Throw/` (Avenue's own folders in Avenue)
+before Resolume reads that folder. Loaded anywhere but Resolume, it writes nothing. No
+preset touches Surface File, File Holds, View, Mix, Wall Height, Viewer X, Viewer Y,
+Viewer Distance or Arena's Opacity: your own wall, how much of it is in frame and where
+you're standing stay yours. Throw only replaces a preset it wrote and you haven't changed:
+edit one and yours stays, delete one and it stays gone. Delete the `SW Throw` folder to get
+them all back, or set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ## Status
 
-**v0.1.0**, 2 November 2026, the first release. Measured offline on one Mac, and its
-Windows build run in Resolume Arena by the fleet's Arena gate. It has **never been loaded
-into Resolume on macOS**.
+**v0.1.1, and still early days.** v0.1.0 came out on 2 November 2026. v0.1.1 adds the
+presets above, and:
+
+- **Keyed and soft-edged clips light the wall correctly.** Resolume hands an effect its
+  clip premultiplied, and v0.1.0 took the coverage off twice, so half-transparent edges
+  were thrown far too dim: a white edge at a quarter coverage came out at about a fifth of
+  the brightness it should have. Opaque clips look exactly as before.
+- **It hands Resolume back its drawing state untouched**: the program, framebuffers, bound
+  textures and pixel alignment as well as what v0.1.0 already put back, when it's created
+  and removed and when a Surface File loads, not only each frame.
+- **The log folder is made without a shell**, so it works when your home folder's path
+  contains a quote (an apostrophe used to lose the log).
+
+**macOS, v0.1.1 in Resolume Arena 7.29**: Resolume has only driven it through its REST API.
+It loads, and every one of the six presets is listed under SW Throw and recalls exactly the
+values `presets/arena.json` asks for, read back through the API. Each was drawn there as a
+still on a test picture; none was watched moving, so the fixes above are proven by the
+harness, not in Resolume.
 
 ### Measured offline, on macOS
 
@@ -186,10 +241,14 @@ universal Release build. It runs every picture check at **two rasters**, 1280×7
 | `--surfaces` | read off the surface buffer in metres: brick courses **75.00 mm**, bricks 225.00, stretcher half-bond 112.50, joints 9.2 mm for 10 (within a texel); English and Flemish bonds to their layouts; corrugation period **76.000 mm**, 17.97 mm deep (18.00), the sine within 1.6e-7 m; tread plate's 60 mm repeat; 8 and 21 pleats across the top; Crumple 0 flat |
 | `--file` | 16-bit and 8-bit height maps come back within **9e-9 m**, a photo's albedo within 2.9e-8; a missing and a broken file are both Flat; Scale 0.5 tiles the map mirrored |
 | `--dirty` | 17 surface controls changed on a running instance: each frame is a fresh instance's **bit for bit**; projector, viewer, room and output changes rebuild the surface 0 times |
-| `--resize`, `--state` | a resize gives a fresh instance's frame bit for bit; the host's GL state comes back on all nine surfaces |
+| `--resize` | a resize gives a fresh instance's frame bit for bit |
+| `--state` | from v0.1.1: a host with its own vertex array, buffer, linked program, textures on units 0–3, unit 1 active, its own framebuffer and pixel alignments of 1 and 2 gets every item back, through InitGL, six frames (a resize, a rebuild, and on File a re-upload) and DeInitGL, on all nine surfaces. v0.1.0 left the program, the vertex array, the array buffer, three texture units and, on File, the pixel alignment changed |
+| `--alpha` | from v0.1.1: a colour at coverage 0, ¼, ½, ¾ and 1 on Flat sends coverage times its light within **3.0e-7** (bound 2e-5), and the output's alpha is 1. at coverage ¼ v0.1.0 gave 0.116 (encoded) where 0.537 was due |
+| `--diag` | from v0.1.1: the first constructor writes nothing (14 µs); InitGL makes the log folder by mkdir(2) under a path with a quote and a space in it. v0.1.0's shell command failed on the quote and lost the log |
 | `--units`, `--cues`, `--names` | 44 stated values and defaults, the room's sums and the pointed projector's basis, 0 wrong; 34 parameters, none over 16 bytes, no clashes |
 | `--negative` | **18** deliberately wrong models, **18** caught |
-| mutation | **23** one-character mutants of the shipped GLSL and C++, **23** caught |
+| mutation | **24** one-character mutants of the shipped GLSL and C++, **24** caught |
+| Arena presets | from v0.1.1: the preset XML compiled in is what `presets/arena.json` says (the preset kit's `build . --check`) |
 | `tools/sweep.py` | all **29** controls measurably change the picture |
 | shaders | all 4 compile through `glslc`, not only through Apple's driver; no trig built-ins, nothing WebGL2 lacks |
 | the bundle | universal (`x86_64 arm64`), exports `plugMain`, ad-hoc signs; `oxbow` reports `SW Throw` / `TW01` / `effect` and renders 120 frames through `plugMain` |
@@ -208,7 +267,9 @@ report what they found.
 
 ### In Resolume, on Windows
 
-The fleet's Arena gate ran the release workflow's own Windows build in Resolume Arena
+v0.1.1 on Windows: WINDOWS_PENDING.
+
+For v0.1.0, the fleet's Arena gate ran the release workflow's own Windows build in Resolume Arena
 7.27.1 on win-lab (Mesa llvmpipe, software rendering, no GPU), twice, with the same
 result: the DLL loads, registers as `SW Throw` / `TW01`, an effect, and appears in
 Arena's list; all 35 controls (Arena's Opacity and the plugin's 34) match their names,
@@ -222,25 +283,33 @@ nothing about speed on a GPU.
 ### Cost
 
 Render cost, GPU time by `GL_TIME_ELAPSED`, median of 60 frames after 30 of warm-up, on
-a GPU shared with other work, so the small numbers wobble from run to run: at the
-defaults (Brick), **0.27 ms** at 720p, **0.47 ms** at 1080p and **2.03 ms** at 4K. Deeper
-relief costs more, because the viewer's march takes two steps for every texel it travels:
-Drapes is 0.48, 1.40 and 8.77 ms, Corrugated at Depth 4 is 0.37, 1.01 and 5.78 ms, and the
-heaviest tried, Paper fully crumpled at Depth 4, is **0.71**, **2.07** and **13.04 ms**.
+a GPU shared with other work, so the small numbers wobble from run to run. At 4K, on
+v0.1.1: the defaults (Brick) **2.12 ms**; deeper relief costs more, because the viewer's
+march takes two steps for every texel it travels, so Drapes is **9.93 ms**, Corrugated at
+Depth 4 **6.17 ms**, and the heaviest tried, Paper fully crumpled at Depth 4, **14.59 ms**:
+most of a 60 fps frame on its own. At 720p and 1080p (v0.1.0's figures) Brick is 0.27 and
+0.47 ms, Drapes 0.48 and 1.40, Corrugated at Depth 4 0.37 and 1.01, and that Paper 0.71
+and 2.07.
+
+**Paper at high Crumple and Depth at 4K takes most of a 60 fps frame on its own** (14.6 ms
+of 16.7) on this Mac's GPU, before anything else in the composition. Lower Depth or
+Crumple, or use it at 1080p.
 
 Those are for a still surface, which is only built when something it depends on changes.
 Change a surface control and that frame rebuilds it: Paper with its Seed changed every
-frame is 3.90, 8.37 and 33.47 ms. At 4K a surface control is for setting up, not for
-automating at 60 fps. macOS figures only.
+frame is **35.17 ms** at 4K (3.90 and 8.37 ms at 720p and 1080p in v0.1.0). At 4K a surface
+control is for setting up, not for automating at 60 fps. macOS figures only.
 
 ### Not established
 
-It's **never been loaded into Resolume on macOS**: there it has only been measured
-offline against the plugin's own class in a headless CGL context, plus an `oxbow` load.
-On Windows it has run in Arena only on software rendering. Nobody has run it on a GPU
-other than this Mac's, or with Resolume's own clips at 4K. There's a
-[user guide](https://stoatworks-labs.com/software/throw/guide/), but no OpenFX port or
-presets yet.
+**In Resolume on macOS it's only been driven through Arena's REST API** (above): it
+loads, and its presets list, recall and draw as stills. Everything in the table was
+measured offline against the plugin's own class in a headless CGL context, plus an
+`oxbow` load. Nobody has watched it in Arena's own window or seen a keyed clip through it
+there. On Windows it has run in Arena only on software rendering (v0.1.0). Nobody has run
+it on a GPU other than this Mac's, or with Resolume's own clips at 4K. There's a
+[user guide](https://stoatworks-labs.com/software/throw/guide/), but no OpenFX port and no
+Preset control (the six presets are only in Resolume's own menu).
 
 The model is a pinhole projector and a pinhole viewer, matte bodies with a GGX highlight
 on metal and glaze, and the room's light uniform and white. There's no depth of field
@@ -295,7 +364,8 @@ tools/verify.sh
 That's everything: a fresh universal build, every check at two rasters and on the
 software renderer, the pipe, the negative controls, the mutants, the sweep for dead
 controls, the metal table, the bundle's architecture and plist, an ad-hoc signature, a
-host's view of it through `oxbow`, and the render cost. `CLAUDE.md` lists the checks one
+host's view of it through `oxbow`, that the compiled-in presets are current, and the
+render cost. `CLAUDE.md` lists the checks one
 by one.
 
 Throw a picture of your own:
@@ -311,6 +381,12 @@ ffmpeg -i in.mov -vf fps=60 -f rawvideo -pix_fmt rgba - | ./build/twtest --pipe 
 ```
 
 The figures here come from `tools/figures.py`.
+
+The presets in Resolume's menu are written by hand in `presets/arena.json`.
+`arena_presets.py build .`, from the fleet's preset kit
+(stoatworks-backend/resolume-presets), turns that into the XML under `presets/arena/`,
+which is committed and compiled into the plugin, and `tools/verify.sh` checks it is
+current.
 
 ## License
 

@@ -18,7 +18,7 @@ the projector's. Everything in this guide is what that one idea does.
 *Rendered by `twtest`, the offline harness, rather than captured from Resolume: Resolume's bundled
 IntoTheGlow_02, 1.67 s in, on Drapes with everything else at the defaults, at 1280×720.*
 
-> **Before you rely on this:** it's at **v0.1.0**, the first release, and very early days. Its
+> **Before you rely on this:** this is **v0.1.1**, and it's very early days. Its
 > behaviour is measured rather than asserted, by a harness (`twtest`) that drives the plugin's own
 > class in a headless GL context on one Apple Silicon Mac (macOS 26), at 1280×720 and 320×180 and
 > again on Apple's software renderer. A flat wall gives the clip back to within 3e-7 from any
@@ -26,12 +26,14 @@ IntoTheGlow_02, 1.67 s in, on Drapes with everything else at the defaults, at 12
 > cosine light its closed form says (the worst is 0.47 of its bound). A recess shows the picture
 > where the parallax formula puts it, to 0.0007 px; a step's shadow is the length the geometry
 > says to within a pixel; the lens's highlight on zinc sits at the mirror point. Eighteen models
-> that are wrong on purpose and 23 one-character changes to the shipped code are all caught, and
+> that are wrong on purpose and 24 one-character changes to the shipped code are all caught, and
 > all 29 controls measurably change the picture.
-> It's **never been loaded into Resolume on macOS**. The one host it has run in on a Mac is the
-> fleet's own test host, `oxbow`, for 120 frames, so on a Mac nobody has seen its controls in
-> Arena's inspector or what Resolume's own clips at 4K do to the frame rate.
-> On **Windows** it has been in Resolume. The fleet's Arena gate ran this release's own Windows
+> On macOS, Resolume has only driven v0.1.1 through Arena's REST API: it loads in Arena 7.29, and
+> its six presets are listed, each recalls exactly, and each was drawn there as a still on a test
+> picture, never watched moving. The fleet's own test host, `oxbow`, has run it for 120 frames.
+> So on a Mac nobody has watched it in Arena's window or seen what Resolume's own clips at 4K do
+> to the frame rate.
+> On **Windows**, v0.1.1: WINDOWS_PENDING. The fleet's Arena gate ran v0.1.0's own Windows
 > build in Resolume Arena 7.27.1 on software rendering (no GPU), twice: it loads, registers as
 > `TW01`, an effect, and all 35 controls (Arena's Opacity and the plugin's 34) match their names,
 > order, types, ranges and defaults. It renders, 28 of the 29 controls visibly change the picture
@@ -265,6 +267,56 @@ past.
 At Mix 1 the output is opaque: the thrown picture fills the frame, wall and all, whatever the
 clip's alpha.
 
+The clip's alpha still decides how much light it sends. A keyed or soft-edged clip lights the
+wall by its coverage: a half-transparent edge sends half its light, and where the clip is fully
+transparent it sends none, so the wall shows there lit by the room alone. That's by design: a
+projector showing a transparent pixel shows black. Before v0.1.1 the half-transparent edges came
+out far too dim (Resolume hands an effect its clip premultiplied, and the coverage was taken off
+twice): a white edge at a quarter coverage came out at about a fifth of the brightness it should
+have. Opaque clips look exactly as they did.
+
+---
+
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu, the dropdown at the top of the effect's panel, has six
+presets for SW Throw. Throw has no Preset control of its own, so all six are Arena-only. Lumens
+and Ambient are given here in lumens and lux, which is what the slider positions stand for:
+
+- **Raking Brick**: Brick in English bond with wide 20 mm joints (**Mortar** 0.76) at three times
+  their real depth (**Depth** 0.87). The projector is 3 m left of centre, a metre up and only 3 m
+  from the wall, so its light rakes across the joints and one side of each falls into shadow.
+  10 000 lm in a 5 lux room.
+- **Tin Shed**: Corrugated, Sine, at its 3-inch pitch and twice its depth, Roughness at its
+  default. The projector is where the defaults put it, a metre up and 6 m back, at 20 000 lm in a
+  20 lux room: look for the lens glinting off the ribs.
+- **Theatre Drapes**: Drapes, 24 pleats, Sag 0.6, one and a half times their depth. The projector
+  is 2 m above centre and 8 m back, at 10 000 lm in a dark 2 lux house.
+- **Crumpled Note**: Paper at Crumple 0.9 and twice its depth, Seed 1, under the default
+  projector at 10 000 lm in a 20 lux room.
+- **Tread Plate Hotspot**: Plate, Five-Bar, at twice its depth. The projector faces the frame's
+  centre square on from 3 m, at 20 000 lm in a 5 lux room, with Exposure a stop down. The lens's
+  bright highlight sits on the plate and moves as you move the viewer.
+- **Bright Room Tiles**: Tiles at their real depth under 20 000 lm, in a bright 100 lux room,
+  with a 200:1 projector black (Black Level 0.5%). The room washes into the picture and the grout
+  shows through its darks.
+
+Every preset leaves Scale at 1× and Aim on Lens Shift, and sets every other control except the
+ones below, so nothing carries over from the last preset. `presets/arena.json`, in the source,
+has the exact names and values; the sections above say what each value does. Changing a surface
+control rebuilds the wall, so the frame a preset is recalled on costs a little more (see
+*Performance*).
+
+There's nothing to install. The first time Arena or Avenue loads Throw, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Throw/` (Avenue's own folders in Avenue) before
+Resolume reads that folder, so they're there on the first launch. Loaded anywhere but Resolume,
+it writes nothing. They leave **Surface File**, **File Holds**, **View**, **Mix**, **Wall
+Height**, **Viewer X**, **Viewer Y**, **Viewer Distance** and Arena's own Opacity alone: your own
+wall, how much of it is in frame and where you're standing stay yours. Throw only replaces a
+preset it wrote and you haven't changed: edit one and yours stays, delete one and it stays gone.
+Delete the whole `SW Throw` folder to get them all back, or set the environment variable
+`STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ---
 
 ## Recipes
@@ -291,22 +343,26 @@ Slider positions in brackets.
 ## Performance
 
 Measured by the offline harness on an Apple Silicon Mac: GPU time by `GL_TIME_ELAPSED`, median of
-120 frames after a warm-up, on a GPU shared with other work, so the small numbers wobble from run
-to run.
+60 frames after 30 of warm-up, on a GPU shared with other work, so the small numbers wobble from
+run to run. The 4K column is v0.1.1's; the 720p and 1080p columns are v0.1.0's.
 
 | | 720p | 1080p | 4K |
 | --- | --- | --- | --- |
-| the defaults (Brick) | 0.27 ms | 0.47 ms | 2.03 ms |
-| Drapes | 0.48 ms | 1.40 ms | 8.77 ms |
-| Corrugated at Depth 4 | 0.37 ms | 1.01 ms | 5.78 ms |
-| Paper, Crumple 1, Depth 4 (the heaviest tried) | 0.71 ms | 2.07 ms | 13.04 ms |
-| Seed changing every frame, so the wall is rebuilt every frame | 3.90 ms | 8.37 ms | 33.47 ms |
+| the defaults (Brick) | 0.27 ms | 0.47 ms | 2.12 ms |
+| Drapes | 0.48 ms | 1.40 ms | 9.93 ms |
+| Corrugated at Depth 4 | 0.37 ms | 1.01 ms | 6.17 ms |
+| Paper, Crumple 1, Depth 4 (the heaviest tried) | 0.71 ms | 2.07 ms | **14.59 ms** |
+| Paper with Seed changing every frame, so the wall is rebuilt every frame | 3.90 ms | 8.37 ms | **35.17 ms** |
+
+**Paper at high Crumple and Depth at 4K takes most of a 60 fps frame on its own** (14.6 ms of
+16.7), before anything else in your composition. If the frame rate drops, lower Depth or Crumple,
+or run it at 1080p, where the same wall is about 2 ms.
 
 The wall is built once and kept: everything in the Surface, Paper, Brick, Corrugated, Plate,
 Drapes, Finish and File groups decides the wall, and changing any of them rebuilds it. The
 projector, room, viewer and output controls don't, so **animate those freely and leave the
 surface's controls still**. Animating Seed or Crumple rebuilds the wall every frame, which at 4K
-is about two 60 fps frames' worth. Deep relief costs more than shallow, because each pixel looks
+is more than two 60 fps frames' worth. Deep relief costs more than shallow, because each pixel looks
 further along its ray. These are macOS figures from the harness; nothing was timed inside
 Resolume.
 
@@ -323,7 +379,9 @@ Windows  %LOCALAPPDATA%\throw\logs\throw.YYYY-MM-DD.log
 ```
 
 It records the build, the GL vendor, renderer and version at load, which shader failed if one did,
-and why a Surface File didn't load.
+and why a Surface File didn't load. Inside Resolume it also notes the presets it wrote. From
+v0.1.1 the folder is made without a shell, so on macOS a quote or apostrophe in your home folder's
+path no longer stops the log being written.
 
 **It isn't in the effects browser.** Check the folder under *Installing*, including the one you gave
 the Windows installer, and that Resolume was restarted.
@@ -355,12 +413,25 @@ file a PNG, JPEG, TGA or BMP.
 
 **The layer under it has gone.** The output is opaque. Use a blend mode, or Mix.
 
+**A keyed clip's edges are too dark.** From v0.1.1 they shouldn't be: a half-transparent edge
+sends half its light, as it should. Before, Resolume's premultiplied clip was dimmed twice. Fully
+transparent parts send no light at all, so the wall shows there lit only by the room: raise
+Ambient if you want to see more of it. If the edges still look wrong, it's a bug worth reporting,
+with the host and version.
+
+**Something else on the layer draws wrongly after Throw.** From v0.1.1 it shouldn't: Throw puts
+back Resolume's drawing state exactly as it found it, when it's created and removed, every frame,
+and when a Surface File loads. If you see it, report it with the host and version.
+
 ---
 
 ## Known limits
 
-- **Never loaded into Resolume on macOS.** On Windows, Arena lists all 29 controls as declared,
-  but only on software rendering: nobody has watched it in Resolume on a GPU.
+- **In Resolume, only driven through Arena's REST API.** On macOS, v0.1.1 loads in Arena 7.29 and
+  its six presets are listed, recalled exactly and drawn as stills on a test picture; nobody has
+  watched it moving in Arena's window. The v0.1.1 fixes are proven by the harness, not in
+  Resolume. On Windows, v0.1.0 had Arena list all 29 controls as declared, but only on software
+  rendering; v0.1.1 on Windows: WINDOWS_PENDING.
 - **The inspector shows slider positions**, not metres, lumens or lux. This guide gives the ranges,
   and where the defaults sit.
 - **A pinhole projector and a pinhole viewer.** No depth of field: at real distances there's
@@ -377,7 +448,7 @@ file a PNG, JPEG, TGA or BMP.
 - **A heightfield.** Every surface is a height at each point of the wall, so nothing overhangs: a
   drape can't fold back over itself.
 - **One projector.**
-- **No presets** (Resolume saves parameter presets itself) and no OpenFX version.
+- **No Preset control**: the six presets are only in Resolume's own menu. No OpenFX version.
 
 ---
 

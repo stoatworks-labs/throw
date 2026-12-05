@@ -3,6 +3,11 @@
 The why. `CLAUDE.md` has the commands; `README.md` the claims and the numbers;
 `~/Projects/resolume/specs/SPEC-throw.md` the spec this was built from.
 
+Public at github.com/stoatworks-labs/throw, released at **v0.1.0** on 2026-11-02.
+**v0.1.1** adds Arena-native presets (six, below) and the fixes under "Found for v0.1.1"
+in the traps. On macOS Resolume has only driven it through its REST API (the presets);
+v0.1.1 on Windows: WINDOWS_PENDING.
+
 ## The idea
 
 Allan asked (2026-11-02) for an effect that "puts the video onto a textured background as
@@ -145,7 +150,46 @@ Ordered by how much they would have cost.
   placeholder is bound instead.
 - **ffglex's Scoped* bindings clear to 0 on exit** rather than restoring, and
   `FFGLFBO::Initialise` binds under one, so the cached buffers are allocated before
-  anything is bound for the frame (as in slitscan).
+  anything is bound for the frame (as in slitscan). From v0.1.1 `ScopedGLState` puts
+  the host's bindings back afterwards (below).
+
+### Found for v0.1.1
+
+Each was a real defect, and each has a check that fails on v0.1.0's code (run
+against it, 2026-12-05).
+
+- **An effect's input is premultiplied.** `clipLight()` decoded the premultiplied
+  code and multiplied by alpha again, so coverage was applied twice, the second time
+  inside the sRGB curve: a white edge at 25% coverage came out at 0.116 (encoded)
+  where 0.537 was due, about 5% of its light. It now divides alpha out, decodes,
+  and multiplies it back (`c.a > 0 ? toLinear( c.rgb / c.a ) * c.a : 0`); an opaque
+  pixel divides by exactly 1, so opaque clips are bit-identical. A transparent
+  pixel sends no light and the wall there is lit by the room only; the output's
+  alpha stays 1 (it is a wall), by design. `--alpha` checks Flat at coverage 0, ¼,
+  ½, ¾ and 1 against coverage times the colour's light, bound 2e-5 (measured
+  3.0e-7), on the GPU and the software renderer. Mutant 24 (`c.rgb / c.a` →
+  `c.rgb * c.a`) is its proof.
+- **v0.1.0's `--state` only tested a host with nothing bound.** Against a host
+  with its own vertex array, buffer, linked program and textures, InitGL left the
+  vertex array, array buffer and unit 1 at 0 (ffglex compiling and building the
+  quad), every frame left the program and units 0–2 at 0, and a File re-upload
+  left the pixel alignment changed. `SavedGLState` now also saves and restores the
+  program, the read and draw framebuffers, units 0–2 (`kUnits`, the ones this
+  plugin binds) and both pixel alignments, and `ScopedGLState` wraps InitGL and
+  DeInitGL as well as ProcessOpenGL.
+- **The log folder was made by `std::system( "mkdir -p '…'" )`**: milliseconds of
+  fork and exec on the host's GL thread, and a quote anywhere in the path (in
+  `$HOME` or `THROW_LOG_DIR`) broke the shell's quoting, so no folder and no log.
+  `Diag.cpp` now calls mkdir(2) a component at a time. InitGL calls `diag::init`,
+  never the constructor. The one thing the constructor does that may touch the
+  disk is `installBundled` (the presets), only inside Arena or Avenue, and its
+  logger (`presetLog`) calls `diag::init` itself so the line is not lost. `--diag`
+  must be its process's first InitGL, so verify.sh runs it once, on its own.
+- **No repeat-draw guard is needed here.** Resolume draws each instant several
+  times at one SetTime, which moved other plugins' clocks. Nothing in Throw moves
+  with time: no SetTime, no audio, no sway; the surface rebuilds only on
+  `SurfaceKey`. A repeated draw is the same frame, so the fleet's guard was not
+  added.
 
 ## Verified, and assumed
 
@@ -158,7 +202,11 @@ highlight on zinc sits at the mirror point and is GGX; the room's floor is A + b
 pointed projector's dots land where the pinhole puts them; recesses show the picture
 where the closed-form parallax says; every surface has its stated size; a height map
 comes back exact; the surface rebuilds when, and only when, it must; the host's GL state
-comes back.
+comes back, bindings included, through InitGL, frames and DeInitGL; a premultiplied clip
+sends coverage times its light; the constructor writes nothing outside Resolume and the
+log folder is made under a quoted path. In Arena 7.29 on macOS (REST API only): all six
+presets listed, recalled exactly and drawn as stills on a test picture, never watched
+moving.
 
 Assumed, not measured:
 
@@ -208,10 +256,19 @@ Assumed, not measured:
   falls.
 - `--dirty`, `--resize`, `--away`, `--shadow`'s band: bit for bit on the GPU; within
   `kRepeat` on the software renderer, for the reason in the traps.
-- `--state`: state queries. Raster-independent.
+- `--state`: state queries, exact. From v0.1.1 the host binds its own vertex array,
+  array buffer, linked program, textures on units 0–3 with unit 1 active, its own
+  framebuffer, and pixel alignments of 1 and 2, then runs InitGL, six frames (a
+  resize, a rebuild, and on File a re-upload) and DeInitGL on all nine surfaces.
+  Raster-independent.
+- `--alpha` (v0.1.1): Flat, one colour at five coverages, against coverage times the
+  colour's light, 2e-5 (the sRGB round trip's bound with room for the divide;
+  measured 3.0e-7 at both rasters), and alpha 1 exactly.
+- `--diag` (v0.1.1): no GL measurement; the constructor's time against 2 ms and a
+  folder made under a quote and a space. Once, not per raster.
 
 All of it runs at 1280×720 and 320×180 on this GPU, and again on Apple's software
-renderer at 320×180, in `verify.sh`.
+renderer at 320×180, in `verify.sh` (`--diag` once, on the GPU only).
 
 ## The negative controls and mutants
 
@@ -224,13 +281,16 @@ faces lit and unshadowed; no shadow march; the highlight where the normal points
 lens; no room light; and the surface built once and never again (caught by `--dirty` and
 `--resize`).
 
-`tools/mutate.sh` changes one character of the shipped GLSL or C++ 23 times (the beam's
+`tools/mutate.sh` changes one character of the shipped GLSL or C++ 24 times (the beam's
 spread, the inverse square, both rays' similar triangles, the shadow's direction and
 bias, the normal, sRGB, GGX's denominator, Smith, Schlick's power, the pointed
 projector's centre, the occlusion, the brick's course, the corrugation's depth and
 cosTurn, the picture's area, the pointed projector's up, the paper's generations,
-Exposure, and the viewer's and zinc's values crossing to the GPU) and requires the named
-check to fail. All 23 are caught. The recorded GLSL one, for the brief: GGX's denominator
+Exposure, the viewer's and zinc's values crossing to the GPU, and from v0.1.1 the
+premultiplied clip's `c.rgb / c.a` → `c.rgb * c.a`, caught by `--alpha`) and requires
+the named check to fail. All 24 are caught. There are still 18 negative controls: the
+v0.1.1 checks are proven by their failures on v0.1.0's code and by mutant 24. The
+recorded GLSL one, for the brief: GGX's denominator
 `nh * nh * ( a2 - 1.0 ) + 1.0` → `( a2 + 1.0 )` survives a build and every check but
 `--hotspot`, which fails on both the centroid's values and GGX's.
 
@@ -271,6 +331,10 @@ know:
 - **Seed and Pleats** (FF_TYPE_INTEGER) are dropdowns of every value; the kit has no
   integer control. The Presets menu is the page's.
 - **The page's own `differences` list says all of this on the page.** Keep it true.
+- **v0.1.1's alpha fix is in the shader**, so `demo/shaders.js` was regenerated with
+  it. The GL-state guard, the log folder and the Arena presets are not the page's
+  business (the presets are Resolume's menu, not a control); the page keeps its own
+  Presets menu.
 
 How it was verified, and how to again (it needs this Mac's GPU and Chrome, so verify.sh does
 not run it):
@@ -292,13 +356,55 @@ not run it):
   paper's Seed one off, 5%. The RGBA16F fallback and every other GPU and browser are not
   compared.
 
+## Arena-native presets (v0.1.1)
+
+Six presets in Resolume's own preset menu, written by the fleet kit
+(`~/Projects/infrastructure/stoatworks-backend/resolume-presets/`): Raking Brick, Tin
+Shed, Theatre Drapes, Crumpled Note, Tread Plate Hotspot and Bright Room Tiles (what
+each does is in the README). Ledger keyed `TW01`.
+
+- **There is no Preset control, so every preset is Arena-only and
+  `presets/arena.json` is written by hand.** Edit it, then run
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`,
+  which writes `presets/arena/**.xml`. `cmake/ArenaPresets.cmake`
+  (`arena_presets_embed(throw_core … TW01)`) compiles that in, so commit both: the
+  build needs nothing but CMake. verify.sh's "Arena presets" step runs the kit's
+  `build . --check` and fails if the XML is stale; it is skipped loudly when the kit
+  is missing (`ARENA_PRESETS_KIT` overrides the path).
+- **Values are the host's 0..1.** Lumens = 500·100^v lm, Ambient = 1000·v² lux,
+  Depth = 4·v², Projector X/Y ±10 m quadratically about 0.5, Throw 1–50 m
+  geometric (`Controls.cpp`). Choices are written by option NAME ("Lens Shift",
+  "Five-Bar"), looked up in `presets/arena-schema.json`, never by position.
+- **`keep` (no preset touches them):** Surface File, File Holds, View, Mix, Wall
+  Height, Viewer X, Viewer Y, Viewer Distance and Arena's Opacity. Everything else is
+  written, unlisted controls at their defaults. The About block is text and buttons:
+  never carried.
+- **Against a running Arena:** `arena_presets.py harvest <worktree>` re-reads the
+  control list into `presets/arena-schema.json` (redo it when a control changes);
+  `check` and `shots` need Arena restarted on the new build, because it reads the
+  preset folder once, at startup.
+- **The install:** the constructor calls `installBundled` once per process, only
+  inside Arena or Avenue. It replaces only a preset it wrote and the user hasn't
+  edited, and never deletes one, so a renamed or dropped preset stays on users' disks:
+  keep the names stable. `STOATWORKS_ARENA_PRESETS=off` stops it.
+  `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored by the
+  kit's `sync.sh`: fix the master, never here.
+- Names are file names: Arena drops commas from a listed name, and the kit's `build`
+  refuses one.
+- In Arena 7.29 on macOS all six were listed, recalled exactly and drawn as stills,
+  never watched moving.
+
 ## Not done
 
-- **Never loaded into Resolume on macOS.** On Windows the release workflow's own build
-  passed plugin-bench's Arena gate twice in Arena 7.27.1 on software rendering (10 passed:
-  35 controls as declared, 28 of 29 live against a still, Surface File inconclusive as a
-  file control always is there, log clean). Nothing in Resolume on a GPU.
-- No OpenFX port or presets (the browser demo's menu is the page's own). Registered in
+- **In Resolume on macOS, only driven through REST** (v0.1.1, Arena 7.29: the presets
+  listed, recalled exactly, drawn as stills). On Windows v0.1.0's release workflow
+  build passed plugin-bench's Arena gate twice in Arena 7.27.1 on software rendering
+  (10 passed: 35 controls as declared, 28 of 29 live against a still, Surface File
+  inconclusive as a file control always is there, log clean). v0.1.1 on Windows:
+  WINDOWS_PENDING. Nothing in Resolume on a GPU, and no keyed clip through it in
+  Resolume.
+- No OpenFX port and no Preset control (the six presets are Arena-only; the browser
+  demo's menu is the page's own). Registered in
   stoatworks-backend and the website's projects.json on 2026-11-02; the user guide is
   `docs/USER-GUIDE.md`.
 - Not built: depth of field and a focus control (sub-pixel at real distances, above);

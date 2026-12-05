@@ -34,7 +34,7 @@ surface's exact heights or the harness's tolerances.
   no shader string literal over 15 KB for MSVC, glslc, the metal table, a fresh universal
   build, every check at 1280x720 and 320x180, again on Apple's software renderer, the
   pipe, the negative controls, the mutants, the sweep, lipo, plist, ad-hoc signature,
-  `oxbow probe` and `selftest`, the bench; about a quarter of an hour, most of it the
+  `oxbow probe` and `selftest`, the Arena presets, the bench; about a quarter of an hour, most of it the
   software renderer and the mutants). `OXBOW=` points at an oxbow binary if `~/Projects/resolume/oxbow/build/oxbow`
   isn't built.
 - **The light**: `--flat` (a flat wall gives the clip back, times its albedo, from any
@@ -48,13 +48,44 @@ surface's exact heights or the harness's tolerances.
 - **The surfaces**: `--surfaces` (brick, bonds, joints, corrugation, plate, pleats, paper,
   measured off the Height view), `--file` (16- and 8-bit maps come back exact, Photo's
   albedo, missing files are Flat, Scale tiles).
-- **The plumbing**: `--dirty`, `--resize`, `--state`; no GL: `--units`, `--cues`,
-  `--names`; `--offline` is those plus their negatives (what CI runs).
-- The checks can fail: `--negative` (18 wrong models), `tools/mutate.sh` (23 mutants).
+- **The plumbing**: `--dirty`, `--resize`, `--state` (a host with its own VAO, buffer,
+  linked program, textures on units 0–3, active unit 1, framebuffer and pixel alignments
+  1/2, through InitGL, six frames plus a File re-upload, and DeInitGL: every item back);
+  no GL: `--units`, `--cues`, `--names`; `--offline` is those plus their negatives (what
+  CI runs).
+- **The host's habits (v0.1.1)**: `--alpha` (Flat at coverage 0..1: coverage times the
+  colour's light, bound 2e-5, alpha 1; GPU and software renderer), `--diag` (the first
+  constructor writes nothing; InitGL makes the log folder by mkdir(2) under a path with a
+  quote and a space; must be the process's first InitGL, so verify.sh runs it once).
+- The checks can fail: `--negative` (18 wrong models), `tools/mutate.sh` (24 mutants; the
+  24th is `c.rgb / c.a` → `c.rgb * c.a`, caught by `--alpha`).
 - No dead controls: `python3 tools/sweep.py` (29 swept, all live; `--bare` lists the
   surface-specific ones as dead, on purpose).
 - Render cost: `./build/twtest --bench`.
 - On the software renderer: `TWTEST_RENDERER=software ./build/twtest --flat --size 320x180`.
+- The Arena presets are current: verify.sh's "Arena presets" step runs the kit's
+  `arena_presets.py build . --check` (kit path overridable with `ARENA_PRESETS_KIT`;
+  skipped loudly without the backend checkout).
+
+## Arena presets
+- SW Throw (`presets/arena/Video Effects/SW Throw/`) has six, all Arena-only (there is no
+  Preset control): Raking Brick, Tin Shed, Theatre Drapes, Crumpled Note, Tread Plate
+  Hotspot, Bright Room Tiles. Ledger `TW01` (`arena_presets_embed(throw_core … TW01)`).
+- **`presets/arena.json` is hand-written.** Edit it, then
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`
+  for `presets/arena/**.xml`, compiled in by `cmake/ArenaPresets.cmake`. Commit both: the
+  build only embeds the XML. Choices are by option NAME, looked up in
+  `presets/arena-schema.json`. Values are the host's 0..1 (Lumens = 500·100^v lm,
+  Ambient = 1000·v² lux).
+- `keep`: Surface File, File Holds, View, Mix, Wall Height, Viewer X, Viewer Y, Viewer
+  Distance, Opacity (Arena's). The About block is never carried.
+- `presets/arena-schema.json` is `arena_presets.py harvest <worktree>` against a running
+  Arena; redo it when a control changes. `check` and `shots` need Arena restarted on the
+  new build.
+- `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored by the kit's
+  `sync.sh`; edit the master. The constructor calls `installBundled`, which writes only
+  inside Arena/Avenue, once per process, and never deletes: keep preset names stable once
+  shipped.
 - CI (`.github/workflows/ci.yml`, public repo): macOS arm64 build, `twtest --list` and
   `--offline`, glslc; a Windows x64 build through vcpkg's GLEW. No pixel checks: the
   runner has no GL. If the repo is ever made private, delete the workflows first
@@ -80,6 +111,19 @@ surface's exact heights or the harness's tolerances.
   index. `Surface File` is an FFGL file parameter.
 - GLSL reserved words (`patch sample input output filter common active half layout
   flat packed`, `noise1`–`noise4`) must not be identifiers; `verify.sh` greps for them.
+- **The input is premultiplied.** `clipLight()` divides alpha out, decodes, and multiplies
+  it back; decoding the premultiplied code and multiplying again dimmed soft edges (v0.1.0).
+  A transparent pixel sends no light; the output's alpha is always 1.
+- **`ScopedGLState` (`GLState.h`)** wraps InitGL, ProcessOpenGL and DeInitGL: viewport,
+  VAO, array buffer, program, read/draw framebuffers, units 0–2, active unit, pixel
+  alignments, blend, scissor, clear colour, colour mask, all put back. ffglex's Scoped*
+  bindings and the shader compile leave 0 behind otherwise.
+- **Never call `diag::init` from the constructor**: InitGL calls it, and the folder is
+  made by mkdir(2), never a shell (a quote in the path broke `mkdir -p '…'`). The only
+  disk the constructor may touch is the preset installer's, inside Arena/Avenue, whose
+  logger calls `diag::init` itself.
+- **No repeat-draw guard.** Nothing moves with time (no SetTime, audio or sway), so
+  Resolume drawing an instant several times draws the same frame.
 - Override `SetTextParameter` to return `FF_SUCCESS` for the About block, or no host can
   instantiate the plugin.
 - `throw_core` is an OBJECT library: the plugin registers itself from a file-scope
@@ -90,9 +134,14 @@ surface's exact heights or the harness's tolerances.
   backend's attribution masters. Edit those, never the files here.
 
 ## Not done yet
-- Never loaded into Resolume on macOS. On Windows the v0.1.0 build passed the fleet's Arena
+- **In Resolume on macOS, only driven through REST**: v0.1.1 loaded in Arena 7.29, all six
+  presets listed and recalled exactly (`arena_presets.py check`) and drawn as stills
+  (`shots`), never checked moving. On Windows the v0.1.0 build passed the fleet's Arena
   gate in Arena 7.27.1 on software rendering (plugin-bench `arena/expect/throw.json`).
-- No presets, no OpenFX port.
+  v0.1.1 on Windows: WINDOWS_PENDING.
+- No Preset control (the six presets are Arena-only), no OpenFX port.
+- Public at https://github.com/stoatworks-labs/throw, released v0.1.0 (2026-11-02);
+  v0.1.1 next (the Arena presets, the alpha fix, the GL state, the log folder).
 
 ## Browser demo
 - `demo/` is <https://throw-demo.stoatworks-labs.com>; `.github/workflows/deploy.yml`
@@ -109,4 +158,5 @@ surface's exact heights or the harness's tolerances.
     ~/Library/Logs/throw/throw.YYYY-MM-DD.log
     %LOCALAPPDATA%\throw\logs\throw.YYYY-MM-DD.log
 
-`THROW_LOG_DIR` overrides the folder.
+`THROW_LOG_DIR` overrides the folder. The folder and file are made by InitGL's first line
+(mkdir(2), never a shell), or by the preset installer's line inside Resolume.
